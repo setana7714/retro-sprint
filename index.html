@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>레트로 100M 달리기</title>
+  <meta name="description" content="스페이스바를 연타해 달리는 8비트 100m 게임">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.39.1/dist/galmuri.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>레트로 100M</h1>
+    <canvas id="screen" width="320" height="180" aria-label="100m 달리기 게임 화면"></canvas>
+    <div class="controls">
+      <div class="levels" role="group" aria-label="난이도">
+        <button type="button" data-level="easy">동네 대회</button>
+        <button type="button" data-level="normal">전국 대회</button>
+        <button type="button" data-level="hard">세계 대회</button>
+      </div>
+      <button type="button" id="run">달리기!</button>
+      <p>스페이스바를 연타하세요 · 모바일은 <b>달리기</b> 버튼이나 화면 터치<br>←→ 난이도 · M 소리 켜기/끄기</p>
+      <button type="button" id="mute">소리 켜짐</button>
+    </div>
+  </main>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
