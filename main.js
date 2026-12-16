@@ -21,7 +21,6 @@ const bestOf = (level) => Number(load(`sprint-best-${level}`)) || null;
 let level = levelKeys.includes(load('sprint-level')) ? load('sprint-level') : 'easy';
 let race = createRace(level);
 let newRecord = false;
-let lockUntil = 0;   // 연타하다가 바로 다시 시작되는 것을 방지
 let stride = 0;      // 달리기 동작 위상
 let cpuStride = 0;
 
@@ -33,24 +32,24 @@ function selectLevel(next) {
   for (const b of levelButtons) b.setAttribute('aria-pressed', String(b.dataset.level === level));
 }
 
+const canStart = () => ['idle', 'done', 'foul'].includes(race.phase);
+
+// 스타트: 직접 눌러야만 출발 준비가 시작된다
+function begin() {
+  if (!canStart()) return;
+  race = createRace(level);
+  newRecord = false;
+  stride = cpuStride = 0;
+  start(race);
+  sound.ready();
+}
+
+// 달리기: 경기 중의 연타만 처리한다
 function press() {
-  const now = performance.now();
-  if (race.phase === 'idle' || race.phase === 'done' || race.phase === 'foul') {
-    if (now < lockUntil) return;
-    race = createRace(level);
-    newRecord = false;
-    stride = cpuStride = 0;
-    start(race);
-    sound.ready();
-    return;
-  }
   const before = race.phase;
   tap(race);
   if (race.phase === 'go') sound.step(race.player.speed);
-  else if (before !== race.phase) {
-    sound.foul();
-    lockUntil = now + 800;
-  }
+  else if (before !== race.phase) sound.foul();
 }
 
 // ---------- 입력 ----------
@@ -58,6 +57,9 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') {
     e.preventDefault();
     if (!e.repeat) press(); // 꾹 누르기는 연타로 치지 않는다
+  } else if (e.key === 'Enter') {
+    e.preventDefault(); // 포커스된 버튼이 함께 눌리지 않게 한다
+    if (!e.repeat) begin();
   } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
     const i = levelKeys.indexOf(level) + (e.code === 'ArrowRight' ? 1 : -1);
     if (levelKeys[i]) selectLevel(levelKeys[i]);
@@ -71,6 +73,8 @@ addEventListener('keyup', (e) => { if (e.code === 'Space') e.preventDefault(); }
 for (const el of [canvas, document.getElementById('run')]) {
   el.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
 }
+const startButton = document.getElementById('start');
+startButton.addEventListener('click', begin);
 for (const b of levelButtons) b.addEventListener('click', () => selectLevel(b.dataset.level));
 
 const muteButton = document.getElementById('mute');
@@ -95,7 +99,6 @@ function step() {
 }
 
 function finish() {
-  lockUntil = performance.now() + 1500;
   const best = bestOf(level);
   if (!best || race.playerTime < best) {
     save(`sprint-best-${level}`, race.playerTime.toFixed(3));
@@ -258,9 +261,10 @@ function draw() {
   hud();
 
   const blink = Math.floor(performance.now() / 500) % 2 === 0;
-  const again = blink ? '스페이스바 / 터치로 다시 달리기' : ' ';
+  const again = blink ? '스타트 버튼 / Enter로 다시 도전' : ' ';
+  startButton.disabled = !canStart();
   if (phase === 'idle') {
-    banner('100M 달리기', [`${LEVELS[level].label} · CPU ${LEVELS[level].time.toFixed(2)}초`, blink ? '스페이스바를 눌러 출발 준비' : ' '], '#ffd23f');
+    banner('100M 달리기', [`${LEVELS[level].label} · CPU ${LEVELS[level].time.toFixed(2)}초`, blink ? '스타트 버튼 / Enter를 누르세요' : ' '], '#ffd23f');
   } else if (phase === 'ready') {
     text('제자리에...', W / 2, 62, { size: 22 });
   } else if (phase === 'set') {

@@ -36,5 +36,9 @@ button {
 button:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #000; }
 button:focus-visible { outline: 3px solid #ffd23f; }
 .levels button[aria-pressed="true"] { background: #ffd23f; color: #14102b; }
-#run { background: #e0457b; font-size: 24px; width: min(360px, 100%); padding: 18px; touch-action: none; }
+.actions { display: flex; gap: 12px; width: min(480px, 100%); }
+.actions button { font-size: 24px; padding: 18px 8px; }
+#start { flex: 1; background: #ffd23f; color: #14102b; }
+#start:disabled { opacity: 0.35; cursor: default; }
+#run { flex: 2; background: #e0457b; touch-action: none; }
 p { font-size: 13px; line-height: 1.8; color: #a9a3d6; }
