@@ -48,6 +48,29 @@ test('빨리 연타할수록 기록이 좋아진다', () => {
   assert.ok(fast > 9 && slow < 18, `${slow} ${fast}`);
 });
 
+test('나까지 6명이 달리고, 가장 빠른 CPU가 난이도 목표 기록이다', () => {
+  for (const [key, { time }] of Object.entries(LEVELS)) {
+    const { cpus } = createRace(key);
+    assert.equal(cpus.length, 5);
+    assert.equal(Math.min(...cpus.map((c) => c.time)), time);
+    assert.equal(new Set(cpus.map((c) => c.time)).size, 5);
+  }
+});
+
+test('CPU는 각자 기록대로 앞서거니 뒤서거니 한다', () => {
+  const { cpus } = run(8);
+  const byTime = [...cpus].sort((a, b) => a.time - b.time);
+  for (let i = 1; i < byTime.length; i++) assert.ok(byTime[i - 1].dist > byTime[i].dist);
+});
+
+test('나보다 빠른 CPU 수에 따라 순위가 정해진다', () => {
+  assert.equal(run(12, 'easy').rank, 1);
+  assert.equal(run(4, 'hard').rank, 6);
+  const race = run(7, 'normal');
+  assert.equal(race.rank, 1 + race.cpus.filter((c) => c.time <= race.playerTime).length);
+  assert.ok(race.rank > 1 && race.rank < 6, `${race.rank}`);
+});
+
 test('CPU는 난이도별 목표 기록에 100m를 통과한다', () => {
   for (const { time } of Object.values(LEVELS)) {
     assert.ok(Math.abs(cpuDistance(time, time) - 100) < 0.01);

@@ -7,6 +7,13 @@ const PX_PER_M = 24;
 const PLAYER_X = 80;
 const STEP = 1 / 120;
 const FONT = 'Galmuri11, monospace';
+const RUNNERS = 6;
+const TRACK_TOP = 76;
+const LANE_H = 17;
+const TRACK_H = RUNNERS * LANE_H;
+const PLAYER_LANE = RUNNERS - 1; // 맨 앞 레인: 다른 선수에게 가려지지 않는다
+// 선수 그림(28px)의 발끝이 레인 아래에 닿는 y 좌표
+const laneY = (lane) => TRACK_TOP + (lane + 1) * LANE_H - 29;
 
 const canvas = document.getElementById('screen');
 const g = canvas.getContext('2d');
@@ -140,7 +147,13 @@ const POSES = {
 };
 const RUN_CYCLE = ['run0', 'run1', 'run2', 'run1'];
 const PLAYER_COLORS = { h: '#3a2418', s: '#f2b98a', c: '#e83b3b', p: '#f4f4f4', k: '#ffd23f' };
-const CPU_COLORS = { h: '#111111', s: '#b9794f', c: '#2f7df0', p: '#10194a', k: '#f4f4f4' };
+const CPU_COLORS = [
+  { h: '#111111', s: '#b9794f', c: '#2f7df0', p: '#10194a', k: '#f4f4f4' },
+  { h: '#d9a441', s: '#f7cda6', c: '#2fbf5f', p: '#f4f4f4', k: '#111111' },
+  { h: '#111111', s: '#7a4a2e', c: '#ffd23f', p: '#1f6b3a', k: '#e83b3b' },
+  { h: '#8a3b1c', s: '#f2b98a', c: '#9f5ae8', p: '#111111', k: '#4fd1c5' },
+  { h: '#222222', s: '#e0a878', c: '#f4f4f4', p: '#2f7df0', k: '#ff8a3d' },
+];
 
 function sprite(pose, colors, x, y) {
   POSES[pose].forEach((row, dy) => {
@@ -170,7 +183,7 @@ function text(str, x, y, { size = 11, color = '#fff', align = 'center' } = {}) {
 const CROWD = ['#ffd23f', '#e0457b', '#4fd1c5', '#f4f4f4', '#9f7aea', '#f2b98a'];
 
 function background(camera) {
-  rect('#5fb4f5', 0, 0, W, 50);
+  rect('#5fb4f5', 0, 0, W, 40);
   // 구름은 천천히 흐른다
   for (let i = 0; i < 4; i++) {
     const x = ((i * 110 - camera * 0.1) % 440 + 440) % 440 - 50;
@@ -178,24 +191,24 @@ function background(camera) {
     rect('#fff', x + 6, 20 + (i % 2) * 8, 14, 4);
   }
   // 관중석
-  rect('#39345f', 0, 46, W, 36);
+  rect('#39345f', 0, 38, W, 24);
   const scroll = camera * 0.5;
   const first = Math.floor(scroll / 8);
   const cheering = race.phase === 'go' || race.phase === 'done';
   const beat = Math.floor(performance.now() / 160);
   for (let i = first; i < first + 42; i++) {
-    for (let row = 0; row < 4; row++) {
+    for (let row = 0; row < 3; row++) {
       const seed = Math.abs(i * 7 + row * 13);
       const jump = cheering && (seed + beat) % 5 === 0 ? 2 : 0;
       const x = i * 8 - scroll + (row % 2) * 4;
-      rect(CROWD[seed % CROWD.length], x, 51 + row * 8 - jump, 4, 4);
+      rect(CROWD[seed % CROWD.length], x, 42 + row * 7 - jump, 4, 4);
     }
   }
-  rect('#e8e6ff', 0, 82, W, 3);
-  rect('#2f9e55', 0, 85, W, 13);
-  rect('#c2543a', 0, 98, W, 72);
-  rect('#2f9e55', 0, 170, W, 10);
-  for (const y of [100, 134, 168]) rect('#f4f4f4', 0, y, W, 1);
+  rect('#e8e6ff', 0, 62, W, 3);
+  rect('#2f9e55', 0, 65, W, TRACK_TOP - 65);
+  rect('#c2543a', 0, TRACK_TOP, W, TRACK_H);
+  rect('#2f9e55', 0, TRACK_TOP + TRACK_H, W, H - TRACK_TOP - TRACK_H);
+  for (let i = 0; i <= RUNNERS; i++) rect('#f4f4f4', 0, TRACK_TOP + i * LANE_H, W, 1);
 }
 
 function markers(camera) {
@@ -204,14 +217,15 @@ function markers(camera) {
     if (x < -20 || x > W + 20) continue;
     if (m === DISTANCE) {
       // 체크무늬 결승선
-      for (let i = 0; i < 17; i++) {
-        rect(i % 2 ? '#000' : '#fff', x, 100 + i * 4, 4, 4);
-        rect(i % 2 ? '#fff' : '#000', x + 4, 100 + i * 4, 4, 4);
+      for (let i = 0; i * 4 < TRACK_H; i++) {
+        const size = Math.min(4, TRACK_H - i * 4);
+        rect(i % 2 ? '#000' : '#fff', x, TRACK_TOP + i * 4, 4, size);
+        rect(i % 2 ? '#fff' : '#000', x + 4, TRACK_TOP + i * 4, 4, size);
       }
-      text('FINISH', x + 4, 91, { color: '#ffd23f' });
+      text('FINISH', x + 4, 70, { color: '#ffd23f' });
     } else {
-      rect('#e88f7a', x, 101, 2, 67);
-      text(m === 0 ? 'START' : `${m}m`, x, 91);
+      rect('#e88f7a', x, TRACK_TOP + 1, 2, TRACK_H - 1);
+      text(m === 0 ? 'START' : `${m}m`, x, 70);
     }
   }
 }
@@ -225,7 +239,7 @@ function hud() {
   // 전체 코스에서의 위치
   rect('#4a4480', 90, 8, 140, 2);
   const mark = (dist, color, y) => rect(color, 90 + Math.min(dist / DISTANCE, 1) * 136, y, 4, 5);
-  mark(race.cpu.dist, CPU_COLORS.c, 3);
+  race.cpus.forEach((cpu, i) => mark(cpu.dist, CPU_COLORS[i].c, 3));
   mark(race.player.dist, PLAYER_COLORS.c, 9);
   // 속도 게이지
   const bars = Math.round((race.player.speed / MAX_SPEED) * 20);
@@ -236,15 +250,15 @@ function hud() {
   }
 }
 
+// 선수들이 보이도록 화면 위쪽에만 띄운다
 function banner(title, lines, color) {
-  const height = 30 + lines.length * 14;
-  rect('rgba(10,8,30,0.94)', 30, 40, W - 60, height);
-  text(title, W / 2, 55, { size: 22, color });
-  lines.forEach((line, i) => text(line, W / 2, 74 + i * 14));
+  rect('rgba(10,8,30,0.94)', 30, 18, W - 60, 24 + lines.length * 12);
+  text(title, W / 2, 30, { size: 22, color });
+  lines.forEach((line, i) => text(line, W / 2, 47 + i * 12));
 }
 
 function draw() {
-  const { phase, player, cpu } = race;
+  const { phase, player, cpus } = race;
   const camera = player.dist * PX_PER_M;
   background(camera);
   markers(camera);
@@ -253,30 +267,32 @@ function draw() {
     if (phase === 'set') return 'crouch';
     return phase === 'go' && moving ? RUN_CYCLE[Math.floor(s) % 4] : 'stand';
   };
-  const cpuX = PLAYER_X + (cpu.dist - player.dist) * PX_PER_M;
-  sprite(poseOf(true, cpuStride), CPU_COLORS, cpuX, 102);
-  sprite(poseOf(player.speed > 0.5, stride), PLAYER_COLORS, PLAYER_X, 136);
-  text('CPU', Math.max(14, Math.min(cpuX + 10, W - 14)), 104);
-  text('나', PLAYER_X - 8, 146, { color: '#ffd23f' });
+  // 뒤 레인부터 그려야 앞 선수가 위에 겹친다
+  cpus.forEach((cpu, lane) => {
+    const x = PLAYER_X + (cpu.dist - player.dist) * PX_PER_M;
+    sprite(poseOf(true, cpuStride + lane), CPU_COLORS[lane], x, laneY(lane));
+  });
+  sprite(poseOf(player.speed > 0.5, stride), PLAYER_COLORS, PLAYER_X, laneY(PLAYER_LANE));
+  text('나', PLAYER_X - 8, laneY(PLAYER_LANE) + 16, { color: '#ffd23f' });
   hud();
 
   const blink = Math.floor(performance.now() / 500) % 2 === 0;
   const again = blink ? '스타트 버튼 / Enter로 다시 도전' : ' ';
   startButton.disabled = !canStart();
   if (phase === 'idle') {
-    banner('100M 달리기', [`${LEVELS[level].label} · CPU ${LEVELS[level].time.toFixed(2)}초`, blink ? '스타트 버튼 / Enter를 누르세요' : ' '], '#ffd23f');
+    banner('100M 달리기', [`${LEVELS[level].label} · 6명 · 1등 CPU ${LEVELS[level].time.toFixed(2)}초`, blink ? '스타트 버튼 / Enter를 누르세요' : ' '], '#ffd23f');
   } else if (phase === 'ready') {
-    text('제자리에...', W / 2, 62, { size: 22 });
+    text('제자리에...', W / 2, 50, { size: 22 });
   } else if (phase === 'set') {
-    text('차렷...', W / 2, 62, { size: 22, color: '#ffd23f' });
+    text('차렷...', W / 2, 50, { size: 22, color: '#ffd23f' });
   } else if (phase === 'go' && race.time < 0.8) {
-    text('출발!', W / 2, 62, { size: 33, color: '#ff5a5a' });
+    text('출발!', W / 2, 50, { size: 33, color: '#ff5a5a' });
   } else if (phase === 'foul') {
     banner('부정출발!', ['출발 신호를 기다리세요', again], '#ff5a5a');
   } else if (phase === 'done') {
-    banner(race.won ? '승리!' : '패배...', [
-      `나 ${race.playerTime.toFixed(2)}초 · CPU ${race.cpuTime.toFixed(2)}초`,
-      newRecord ? '★ 새 최고기록! ★' : ' ',
+    const time = race.playerTime.toFixed(2);
+    banner(race.won ? '우승!' : `${race.rank}위`, [
+      newRecord ? `${time}초 ★ 새 최고기록! ★` : `${time}초 · 1등 CPU ${LEVELS[level].time.toFixed(2)}초`,
       again,
     ], race.won ? '#ffd23f' : '#a9a3d6');
   }

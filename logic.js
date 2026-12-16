@@ -13,6 +13,8 @@ const BOOST = 1.6;             // 한 번 누를 때 가속
 const DRAG = 0.6;              // 초당 감속 비율
 export const MAX_SPEED = 14;   // m/s
 const CPU_RAMP = 1.2;          // CPU 가속 시간 상수
+// 레인 순서대로, 가장 빠른 CPU보다 몇 초 늦게 들어오는지
+const CPU_GAPS = [1.3, 0.4, 0, 0.8, 1.9];
 
 // target초에 정확히 100m를 통과하는 가속 곡선
 export function cpuDistance(t, target) {
@@ -29,9 +31,9 @@ export function createRace(level, random = Math.random) {
     goAt: 0,
     time: 0,       // 출발 신호 이후 시간
     player: { dist: 0, speed: 0 },
-    cpu: { dist: 0 },
+    cpus: CPU_GAPS.map((gap) => ({ dist: 0, time: LEVELS[level].time + gap })),
     playerTime: null,
-    cpuTime: LEVELS[level].time,
+    rank: null,
     won: null,
   };
 }
@@ -64,12 +66,13 @@ export function update(race, dt) {
   race.time += dt;
   p.speed -= p.speed * DRAG * dt;
   p.dist += p.speed * dt;
-  race.cpu.dist = cpuDistance(race.time, race.cpuTime);
+  for (const cpu of race.cpus) cpu.dist = cpuDistance(race.time, cpu.time);
 
   if (p.dist >= DISTANCE) {
     // 결승선을 넘은 순간을 프레임 사이에서 보간
     race.playerTime = race.time - dt * ((p.dist - DISTANCE) / (p.dist - before));
-    race.won = race.playerTime < race.cpuTime;
+    race.rank = 1 + race.cpus.filter((cpu) => cpu.time <= race.playerTime).length;
+    race.won = race.rank === 1;
     race.phase = 'done';
   }
 }
