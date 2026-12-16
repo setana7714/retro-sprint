@@ -77,9 +77,7 @@ addEventListener('keydown', (e) => {
 // 버튼에 포커스가 있어도 스페이스가 클릭으로 중복 처리되지 않게 한다
 addEventListener('keyup', (e) => { if (e.code === 'Space') e.preventDefault(); });
 
-for (const el of [canvas, document.getElementById('run')]) {
-  el.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
-}
+canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
 const startButton = document.getElementById('start');
 startButton.addEventListener('click', begin);
 for (const b of levelButtons) b.addEventListener('click', () => selectLevel(b.dataset.level));
